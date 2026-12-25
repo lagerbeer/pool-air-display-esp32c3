@@ -73,6 +73,7 @@ static void appendSensors(String& h) {
 static void appendDisplay(String& h) {
   const Settings& s = g_settings;
   h += "<div class='form-section'><h3>Display and clock</h3><form action='/settings/display' method='POST'>";
+  h += input("Name on screen", "label", s.name, "type='text' maxlength='14' required");
   h += "<label>Show temperatures in<select name='unit'>" + option("F", "&deg;F", s.fahrenheit) + option("C", "&deg;C", !s.fahrenheit) + "</select></label>";
   h += input("Blue below (&deg;F)", "blue", String(s.blueBelowF, 1), "type='number' step='0.1' min='-100' max='300' required");
   h += input("Red up to, green above (&deg;F)", "red", String(s.redMaxF, 1), "type='number' step='0.1' min='-100' max='300' required");
@@ -104,10 +105,10 @@ static void appendConnections(String& h) {
   h += input("Password", "pass", "", keepPassword);
   h += "<button>SAVE</button></form></div>";
 
-  h += "<div class='form-section'><h3>WiFi and device name</h3><form action='/settings/network' method='POST'>";
+  h += "<div class='form-section'><h3>WiFi and network name</h3><form action='/settings/network' method='POST'>";
   h += input("WiFi network", "ssid", s.wifiSsid, "type='text' maxlength='32' required");
   h += input("WiFi password", "pass", "", keepPassword);
-  h += input("Device name", "name", s.hostname, "type='text' maxlength='31' pattern='[A-Za-z0-9]([A-Za-z0-9\\-]*[A-Za-z0-9])?' required");
+  h += input("Network name", "name", s.hostname, "type='text' maxlength='31' pattern='[A-Za-z0-9]([A-Za-z0-9\\-]*[A-Za-z0-9])?' required");
   h += "<p class='note'>The device is found at http://&lt;name&gt;.local. If the new WiFi fails, it goes back to the "
        "network built into the firmware.</p><button>SAVE AND RESTART</button></form></div>";
 }
@@ -119,7 +120,7 @@ static void handlePage() {
        "<meta name='viewport' content='width=device-width'><style>";
   h += FPSTR(PAGE_STYLE);
   h += "</style></head><body><h2>SETTINGS</h2>"
-       "<div class='nav'>ESP32-C3 &middot; <a href='/'>Air quality</a> &middot; <a href='/mqtt'>MQTT sensors</a></div>";
+       "<div class='nav'>" + web_escapeHtml(g_settings.name) + " &middot; <a href='/'>Air quality</a> &middot; <a href='/mqtt'>MQTT sensors</a></div>";
   if (web->hasArg("saved")) h += "<p class='saved'>Saved</p>";
   if (web->hasArg("error")) h += "<p class='saved' style='color:#f55'>Not saved: check the values and try again</p>";
   appendSensors(h);
@@ -160,11 +161,13 @@ static bool fits(const String& value, const char (&)[N]) { return value.length()
 
 static void saveDisplay() {
   float blue = web->arg("blue").toFloat(), red = web->arg("red").toFloat();
-  String tz = web->arg("tz");
+  String tz = web->arg("tz"), label = trimmed("label");
   if (!web->hasArg("blue") || !web->hasArg("red") || !isfinite(blue) || !isfinite(red) || blue > red ||
-      !tz.length() || !fits(tz, g_settings.timezone)) {
+      !tz.length() || !fits(tz, g_settings.timezone) ||
+      !label.length() || !fits(label, g_settings.name)) {
     return done(false);
   }
+  strlcpy(g_settings.name, label.c_str(), sizeof(g_settings.name));
   g_settings.fahrenheit = web->arg("unit") != "C";
   g_settings.blueBelowF = blue;
   g_settings.redMaxF = red;

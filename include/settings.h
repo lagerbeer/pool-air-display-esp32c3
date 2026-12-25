@@ -6,6 +6,7 @@
 // config.h and secrets.h until a section is saved, then from flash.
 struct Settings {
   // Display and clock
+  char name[15];  // shown on every screen and web page, the hostname until one is set
   bool fahrenheit;
   float blueBelowF;
   float redMaxF;

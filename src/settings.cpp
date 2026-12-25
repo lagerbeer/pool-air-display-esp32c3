@@ -34,12 +34,14 @@ void settings_begin() {
   loadString(prefs, "wifiSsid", s.wifiSsid, sizeof(s.wifiSsid), WIFI_SSID);
   loadString(prefs, "wifiPass", s.wifiPass, sizeof(s.wifiPass), WIFI_PASSWORD);
   loadString(prefs, "hostname", s.hostname, sizeof(s.hostname), MDNS_HOSTNAME);
+  loadString(prefs, "name", s.name, sizeof(s.name), s.hostname);
   prefs.end();
 }
 
 void settings_saveDisplay() {
   Preferences prefs;
   prefs.begin(PREFS_NAMESPACE, false);
+  prefs.putString("name", g_settings.name);
   prefs.putBool("fahrenheit", g_settings.fahrenheit);
   prefs.putFloat("blueBelow", g_settings.blueBelowF);
   prefs.putFloat("redMax", g_settings.redMaxF);

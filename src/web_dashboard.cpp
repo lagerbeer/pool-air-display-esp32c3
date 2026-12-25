@@ -9,6 +9,7 @@
 #include "history.h"
 #include "event_log.h"
 #include "mqtt_page.h"
+#include "settings.h"
 #include "settings_page.h"
 
 static WebServer server(WEB_SERVER_PORT);
@@ -88,7 +89,7 @@ static const char PAGE_HTML[] PROGMEM = R"HTML(<!DOCTYPE html>
 </style>
 </head>
 <body>
-  <h1>Air Quality Sensor</h1>
+  <h1 id="device">Air Quality Sensor</h1>
   <div class="sub">ENS160 + AHT21 &middot; ESP32-C3 &middot; <a href="/mqtt" style="color:#38bdf8">MQTT sensors</a> &middot; <a href="/settings" style="color:#38bdf8">Settings</a></div>
 
   <div class="device-panel">
@@ -283,6 +284,7 @@ async function refresh() {
     updateGauge(d.aqi);
     updateSeverityBar('eco2', d.eco2, eco2Bands);
     updateSeverityBar('tvoc', d.tvoc, tvocBands);
+    document.getElementById('device').textContent = document.title = d.device;
     document.getElementById('uptime').textContent = d.uptime;
     document.getElementById('rssi').textContent = d.rssi;
     document.getElementById('heap').textContent = d.free_heap;
@@ -500,6 +502,7 @@ static void handleData() {
   doc["ens160_status"] = g_sensorData.ensOk ? "ok" : "not found";
   doc["ens160_state"] = ensStateText(g_sensorData.ensStatus);
   doc["aht_status"] = g_sensorData.ahtOk ? "ok" : "not found";
+  doc["device"] = g_settings.name;
   doc["uptime"] = millis() / 1000;
   doc["rssi"] = WiFi.RSSI();
   doc["free_heap"] = ESP.getFreeHeap();

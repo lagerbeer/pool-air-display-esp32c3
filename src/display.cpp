@@ -37,6 +37,14 @@ static void border(uint16_t color) {
   tft.drawCircle(CENTER, CENTER, 116, color);
 }
 
+// Which device this is, at the top of every screen. The circle is narrow there, so
+// a name that is too wide is cut short.
+static void drawName() {
+  String name = g_settings.name;
+  while (name.length() > 1 && tft.textWidth(name, 2) > 100) name.remove(name.length() - 1);
+  text(name, CENTER, 24, 2, TFT_YELLOW);
+}
+
 static void drawClock() {
   time_t now = time(nullptr);
   if (now < (time_t)NTP_SANE_EPOCH) return;
@@ -97,10 +105,10 @@ static void drawSensorPage(uint8_t screen, bool full) {
     if (full) {
       text("Temps", CENTER, 52, 4, TFT_GREEN);
       int font = tft.textWidth(s.label, 4) <= 150 ? 4 : 2;
-      text(s.label, CENTER, 180, font, TFT_GREEN);
+      text(s.label, CENTER, 174, font, TFT_GREEN);
     }
     bool online = WiFi.status() == WL_CONNECTED;
-    text(online ? String(WiFi.RSSI()) + " dBm" : String("No WiFi"), CENTER, 24, 2, TFT_LIGHTGREY, 64);
+    text(online ? String(WiFi.RSSI()) + " dBm" : String("No WiFi"), CENTER, 197, 2, TFT_LIGHTGREY, 64);
     drawTemp(s.tempF, 112, 7, 170);
   } else if (n == 2) {
     for (int i = 0; i < 2; i++) {
@@ -160,7 +168,7 @@ static void drawAirPage(bool full) {
   uint16_t color = d.ensOk ? aqiColor(d.aqi) : TFT_LIGHTGREY;
 
   if (full) {
-    text("Air Quality", CENTER, 44, 4, TFT_CYAN);
+    text("Air Quality", CENTER, 46, 4, TFT_CYAN);
     if (d.aqi == 0) text(d.ensOk ? "No gas data" : "No ENS160", CENTER, 96, 4, TFT_LIGHTGREY);
     text("Temp", 74, 156, 2, TFT_LIGHTGREY);
     text("Humidity", 166, 156, 2, TFT_LIGHTGREY);
@@ -184,7 +192,7 @@ static void drawGasPage(bool full) {
 
   if (full) {
     border(TFT_CYAN);
-    text("eCO2  ppm", CENTER, 36, 2, TFT_CYAN);
+    text("eCO2  ppm", CENTER, 42, 2, TFT_CYAN);
     text("TVOC  ppb", CENTER, 130, 2, TFT_CYAN);
     tft.drawFastHLine(40, 112, 160, TFT_DARKGREY);
     if (d.aqi == 0) {
@@ -277,4 +285,5 @@ void display_update() {
     case 2: drawAirPage(full); break;
     default: drawGasPage(full); break;
   }
+  if (full) drawName();
 }

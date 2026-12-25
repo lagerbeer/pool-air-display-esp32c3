@@ -39,7 +39,7 @@ static void handlePage() {
        "<meta name='viewport' content='width=device-width'><meta http-equiv='refresh' content='10'><style>";
   h += FPSTR(PAGE_STYLE);
   h += "</style></head><body><h2>MQTT SENSORS</h2>"
-       "<div class='nav'>ESP32-C3 &middot; <a href='/'>Air quality</a> &middot; <a href='/settings'>Settings</a></div>";
+       "<div class='nav'>" + web_escapeHtml(g_settings.name) + " &middot; <a href='/'>Air quality</a> &middot; <a href='/settings'>Settings</a></div>";
 
   int n = sensorlist_count();
   if (n > 0) {
