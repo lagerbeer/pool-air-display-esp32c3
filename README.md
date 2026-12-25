@@ -48,7 +48,17 @@ can't be reached, the device falls back to the network in `secrets.h`.
 The pages have no login, so keep the device on a trusted network. Saved passwords
 are never shown.
 
+### Air quality
+
 ![Air quality web dashboard](docs/dashboard.png)
+
+### MQTT sensors
+
+![MQTT sensors page showing four temperatures, two marked LIVE](docs/mqtt.png)
+
+### Settings
+
+<img src="docs/settings.png" width="380" alt="Settings page: sensors, display and clock, MQTT broker, WiFi and device name, restart">
 
 ## Wiring
 
