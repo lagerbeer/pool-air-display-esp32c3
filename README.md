@@ -4,6 +4,10 @@ One ESP32-C3 that shows temperatures from MQTT and local air quality on a
 240x240 round GC9A01 display. It also serves the air quality web dashboard and
 publishes the air readings to Home Assistant.
 
+| MQTT sensors | Air sensor |
+|---|---|
+| ![Round display showing two MQTT temperatures](docs/display-mqtt.jpg) | ![Round display showing eCO2 and TVOC](docs/display-air.jpg) |
+
 It merges two projects: a GC9A01 MQTT temperature display with a web page and
 [air-sensors-ens160-aht21](https://github.com/lagerbeer/air-sensors-ens160-aht21).
 
