@@ -20,7 +20,7 @@ static const char* aqiText(uint8_t aqi) {
     case 3: return "Moderate";
     case 4: return "Poor";
     case 5: return "Unhealthy";
-    default: return "Unknown";
+    default: return "No data";
   }
 }
 

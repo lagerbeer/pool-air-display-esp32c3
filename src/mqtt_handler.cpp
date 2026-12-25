@@ -162,9 +162,16 @@ void mqtt_loop() {
       doc["humidity"] = serialized(String(g_sensorData.humidity, 1));
       doc["dew_point"] = serialized(String(g_sensorData.dewPoint, 1));
     }
-    doc["eco2"] = g_sensorData.eco2;
-    doc["tvoc"] = g_sensorData.tvoc;
-    doc["aqi"] = g_sensorData.aqi;
+    if (g_sensorData.aqi != 0) {
+      doc["eco2"] = g_sensorData.eco2;
+      doc["tvoc"] = g_sensorData.tvoc;
+      doc["aqi"] = g_sensorData.aqi;
+    } else {
+      // No gas data. Null shows as "unknown" in Home Assistant, not a false 0.
+      doc["eco2"] = nullptr;
+      doc["tvoc"] = nullptr;
+      doc["aqi"] = nullptr;
+    }
 
     char payload[256];
     size_t n = serializeJson(doc, payload, sizeof(payload));

@@ -108,6 +108,9 @@ through MQTT discovery. Air history is kept in RAM and resets on reboot.
 2. From then on, run `pio run -e ota -t upload`, or in VS Code open the PlatformIO
    sidebar and choose **ota > General > Upload**.
 
+With more than one board, give each its own name on its settings page and its own
+upload target, like `[env:ota-pool-air-2]` in `platformio.ini`.
+
 The display shows "Updating..." and the device restarts when it's done. If
 `pool-air.local` isn't found, or you renamed the device on the settings page, put the device's IP in `upload_port` under
 `[env:ota]` in `platformio.ini`. If the upload stalls after "Sending invitation",

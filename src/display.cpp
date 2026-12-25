@@ -169,7 +169,7 @@ static void drawAirPage(bool full) {
 
   if (d.ensOk) {
     text(String(d.aqi), CENTER, 90, 7, color, 40);
-    text(ensWarmingUp() ? "Warming up" : aqiLabel(d.aqi), CENTER, 132, 4, color, 150);
+    text(d.aqi == 0 ? "No data" : ensWarmingUp() ? "Warming up" : aqiLabel(d.aqi), CENTER, 132, 4, color, 150);
   }
 
   float temp = g_settings.fahrenheit ? d.temperature * 9.0f / 5.0f + 32.0f : d.temperature;
