@@ -5,7 +5,7 @@
 #include <ArduinoJson.h>
 
 #include "config.h"
-#include "secrets.h"
+#include "settings.h"
 #include "sensors.h"
 #include "event_log.h"
 #include "mqtt_sensors.h"
@@ -87,8 +87,8 @@ static void mqttReconnect() {
 
   Serial.print("[mqtt] connecting...");
   bool ok;
-  if (strlen(MQTT_USERNAME)) {
-    ok = mqttClient.connect(deviceId, MQTT_USERNAME, MQTT_PASSWORD, availabilityTopic, 0, true, "offline");
+  if (strlen(g_settings.mqttUser)) {
+    ok = mqttClient.connect(deviceId, g_settings.mqttUser, g_settings.mqttPass, availabilityTopic, 0, true, "offline");
   } else {
     ok = mqttClient.connect(deviceId, availabilityTopic, 0, true, "offline");
   }
@@ -110,6 +110,15 @@ static void mqttReconnect() {
 
 bool mqtt_isConnected() { return mqttClient.connected(); }
 
+void mqtt_applySettings() {
+  if (mqttClient.connected()) {
+    mqttClient.publish(availabilityTopic, "offline", true);
+    mqttClient.disconnect();
+  }
+  mqttClient.setServer(g_settings.mqttHost, g_settings.mqttPort);
+  lastMqttAttempt = millis() - MQTT_RECONNECT_INTERVAL_MS;  // retry right away
+}
+
 void mqtt_subscribe(const char* topic) {
   if (mqttClient.connected()) mqttClient.subscribe(topic);
 }
@@ -120,7 +129,7 @@ void mqtt_unsubscribe(const char* topic) {
 
 void mqtt_begin() {
   buildTopics();
-  mqttClient.setServer(MQTT_HOST, MQTT_PORT);
+  mqttClient.setServer(g_settings.mqttHost, g_settings.mqttPort);
   mqttClient.setBufferSize(768);
   mqttClient.setCallback(onMessage);
 }

@@ -1,6 +1,6 @@
-# Pool + Air Display (ESP32-C3, GC9A01)
+# MQTT + Air Display (ESP32-C3, GC9A01)
 
-One ESP32-C3 that shows pool temperatures from MQTT and local air quality on a
+One ESP32-C3 that shows temperatures from MQTT and local air quality on a
 240x240 round GC9A01 display. It also serves the air quality web dashboard and
 publishes the air readings to Home Assistant.
 
@@ -20,21 +20,33 @@ The display rotates through four screens, 10 seconds each:
 
 With two sensors, each MQTT screen shows one in large digits. With up to five,
 each screen shows two or three. With only one sensor, screen 2 is skipped.
-Temperatures are blue below 70 °F, red from 70 to 79 °F, and green above 79 °F.
+By default temperatures are blue below 70 °F, red from 70 to 79 °F, and green above.
 
 ## Web pages
 
-Both are served by the same device, at its IP or `http://pool-air.local`:
+All three are at `http://pool-air.local` or the device's IP, linked at the top of
+each page:
 
 | Address | Page |
 |---|---|
 | `/` | Air quality: live readings, 24-hour charts, event log |
-| `/mqtt` | Pool monitor: current MQTT temperatures, add and delete sensors |
+| `/mqtt` | MQTT sensors: current temperatures. LIVE marks the ones on the display now |
+| `/settings` | Everything you can change |
 
-Sensors added on `/mqtt` (up to five) are saved in flash and survive a reboot.
-The yellow LIVE badge marks the ones on the display right now. Choose
-whether each sensor sends °C or °F when you add it, or tap its "sends" button to
-switch later. Temperatures are always shown in °F. Neither page has a password, so keep the device on a trusted network.
+The settings page covers:
+
+- **MQTT sensors:** add, edit and delete up to five, with the unit each one sends
+- **Display and clock:** °F or °C, color limits, seconds per screen, brightness,
+  rotation, time zone
+- **MQTT broker:** address, port, username, password
+- **WiFi and device name**, and a restart button
+
+Settings are saved in flash. Until you save a section it uses the defaults in
+`config.h` and `secrets.h`; after that, the saved values win. If the saved WiFi
+can't be reached, the device falls back to the network in `secrets.h`.
+
+The pages have no login, so keep the device on a trusted network. Saved passwords
+are never shown.
 
 ![Air quality web dashboard](docs/dashboard.png)
 
@@ -61,9 +73,8 @@ I2C, so don't join them to the sensor's SDA/SCL.
 1. Install [PlatformIO](https://platformio.org/).
 2. Copy `include/secrets_example.h` to `include/secrets.h` and fill in your WiFi
    and MQTT details. `secrets.h` is gitignored.
-3. Optionally change the first-boot sensors and `TIMEZONE` (US Eastern by default)
-   in [include/config.h](include/config.h).
-4. Build and flash with `pio run -t upload`, then `pio device monitor` for the log.
+3. Flash it, then set everything else up on the settings page.
+   Build and flash with `pio run -t upload`, then `pio device monitor` for the log.
 
 The build assumes a board whose USB port connects straight to the C3. If yours has
 a separate USB-UART chip and the serial monitor stays blank, remove the two
@@ -84,7 +95,7 @@ through MQTT discovery. Air history is kept in RAM and resets on reboot.
    sidebar and choose **ota > General > Upload**.
 
 The display shows "Updating..." and the device restarts when it's done. If
-`pool-air.local` isn't found, put the device's IP in `upload_port` under
+`pool-air.local` isn't found, or you renamed the device on the settings page, put the device's IP in `upload_port` under
 `[env:ota]` in `platformio.ini`. If the upload stalls after "Sending invitation",
 allow Python through the Windows firewall: the device connects back to the PC.
 

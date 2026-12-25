@@ -8,7 +8,7 @@
 #include "config.h"
 #include "mqtt_handler.h"
 
-// Same namespace and keys as the original pool monitor firmware.
+// Same namespace and keys as the original display firmware, so its list carries over.
 static const char* PREFS_NAMESPACE = "pool-data";
 
 static MqttSensor sensors[MQTT_SENSOR_MAX];
@@ -61,21 +61,45 @@ int sensorlist_count() { return count; }
 const MqttSensor& sensorlist_at(int index) { return sensors[index]; }
 uint32_t sensorlist_version() { return version; }
 
-bool sensorlist_setCelsius(int index, bool celsius) {
-  if (index < 0 || index >= count) return false;
-  sensors[index].celsius = celsius;
-  setReading(sensors[index], sensors[index].raw);
-  save();
-  return true;
+static bool validEntry(const String& label, const String& topic) {
+  // A cut-off topic would never match, so refuse it instead.
+  return label.length() && topic.length() && topic.length() < sizeof(sensors[0].topic);
+}
+
+static void unsubscribeIfUnused(const char* topic) {
+  for (int i = 0; i < count; i++) {
+    if (strcmp(sensors[i].topic, topic) == 0) return;
+  }
+  mqtt_unsubscribe(topic);
 }
 
 bool sensorlist_add(const String& label, const String& topic, bool celsius) {
-  if (count >= MQTT_SENSOR_MAX || !label.length() || !topic.length()) return false;
-  if (topic.length() >= sizeof(sensors[0].topic)) return false;  // a cut-off topic never matches
+  if (count >= MQTT_SENSOR_MAX || !validEntry(label, topic)) return false;
   append(label.c_str(), topic.c_str(), celsius);
   version++;
   save();
   mqtt_subscribe(sensors[count - 1].topic);
+  return true;
+}
+
+bool sensorlist_update(int index, const String& label, const String& topic, bool celsius) {
+  if (index < 0 || index >= count || !validEntry(label, topic)) return false;
+  MqttSensor& s = sensors[index];
+  char oldTopic[sizeof(s.topic)];
+  strlcpy(oldTopic, s.topic, sizeof(oldTopic));
+  bool topicChanged = topic != oldTopic;
+
+  strlcpy(s.label, label.c_str(), sizeof(s.label));
+  strlcpy(s.topic, topic.c_str(), sizeof(s.topic));
+  s.celsius = celsius;
+  setReading(s, topicChanged ? NAN : s.raw);
+  version++;
+  save();
+
+  if (topicChanged) {
+    unsubscribeIfUnused(oldTopic);
+    mqtt_subscribe(s.topic);
+  }
   return true;
 }
 
@@ -88,11 +112,7 @@ bool sensorlist_remove(int index) {
   count--;
   version++;
   save();
-
-  for (int i = 0; i < count; i++) {
-    if (strcmp(sensors[i].topic, topic) == 0) return true;  // still in use
-  }
-  mqtt_unsubscribe(topic);
+  unsubscribeIfUnused(topic);
   return true;
 }
 

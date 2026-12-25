@@ -7,6 +7,9 @@ void display_begin();
 // air screens, and refreshes the current one.
 void display_update();
 
+// Applies rotation, brightness and colors from g_settings right away.
+void display_applySettings();
+
 // Clears the screen and shows one line of text.
 void display_message(const char* message);
 

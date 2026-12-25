@@ -4,7 +4,7 @@
 
 #define MQTT_SENSOR_MAX 5
 
-// Temperature sensors added on the /mqtt web page and saved in flash.
+// Temperature sensors managed on the /settings web page and saved in flash.
 struct MqttSensor {
   char topic[80];
   char label[20];
@@ -19,11 +19,11 @@ void sensorlist_begin();
 int sensorlist_count();
 const MqttSensor& sensorlist_at(int index);
 
-// Changes whenever a sensor is added or removed, so the display can redraw.
+// Changes whenever a sensor is added, edited or removed, so the display can redraw.
 uint32_t sensorlist_version();
 
 bool sensorlist_add(const String& label, const String& topic, bool celsius);
-bool sensorlist_setCelsius(int index, bool celsius);
+bool sensorlist_update(int index, const String& label, const String& topic, bool celsius);
 bool sensorlist_remove(int index);
 void sensorlist_clear();
 

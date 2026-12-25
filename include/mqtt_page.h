@@ -2,5 +2,5 @@
 
 #include <WebServer.h>
 
-// Adds the MQTT sensor page (GET /mqtt) and its form actions to the server.
+// Adds the read-only MQTT sensors page (GET /mqtt) to the server.
 void mqttpage_register(WebServer& server);

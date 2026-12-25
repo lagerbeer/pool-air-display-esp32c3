@@ -9,10 +9,12 @@
 #include "config.h"
 #include "mqtt_sensors.h"
 #include "sensors.h"
+#include "settings.h"
 
 static TFT_eSPI tft;
 
 static const int CENTER = 120;
+static const uint8_t BACKLIGHT_CHANNEL = 0;
 static const uint8_t SENSOR_PAGES = 2;  // followed by the two air screens
 static const uint8_t PAGE_COUNT = 4;
 
@@ -47,9 +49,9 @@ static void drawClock() {
 
 // ---- MQTT sensor screens ----
 
-static uint16_t poolColor(float tempF) {
-  if (tempF < POOL_BLUE_BELOW_F) return TFT_BLUE;
-  if (tempF <= POOL_RED_MAX_F) return TFT_RED;
+static uint16_t tempColor(float tempF) {
+  if (tempF < g_settings.blueBelowF) return TFT_BLUE;
+  if (tempF <= g_settings.redMaxF) return TFT_RED;
   return TFT_GREEN;
 }
 
@@ -67,8 +69,8 @@ static void drawTemp(float tempF, int y, int font, int padWidth) {
     return;
   }
   const int x = CENTER - 6;
-  uint16_t color = poolColor(tempF);
-  String value(tempF, 1);
+  uint16_t color = tempColor(tempF);
+  String value(settings_displayTemp(tempF), 1);
   text(value, x, y, font, color, padWidth);
   // These fonts have no degree sign. This stays inside the padded area above, so
   // the next text() call erases it if the number's width changes.
@@ -88,7 +90,7 @@ static void drawSensorPage(uint8_t screen, bool full) {
   if (n == 0) {
     if (full) {
       text("Add sensors at", CENTER, 96, 4, TFT_WHITE);
-      text(WiFi.localIP().toString() + "/mqtt", CENTER, 130, 2, TFT_WHITE);
+      text(WiFi.localIP().toString() + "/settings", CENTER, 130, 2, TFT_WHITE);
     }
   } else if (n == 1) {
     const MqttSensor& s = sensorlist_at(first);
@@ -170,8 +172,8 @@ static void drawAirPage(bool full) {
     text(ensWarmingUp() ? "Warming up" : aqiLabel(d.aqi), CENTER, 132, 4, color, 150);
   }
 
-  float temp = AIR_TEMP_IN_FAHRENHEIT ? d.temperature * 9.0f / 5.0f + 32.0f : d.temperature;
-  const char* unit = AIR_TEMP_IN_FAHRENHEIT ? " F" : " C";
+  float temp = g_settings.fahrenheit ? d.temperature * 9.0f / 5.0f + 32.0f : d.temperature;
+  const char* unit = g_settings.fahrenheit ? " F" : " C";
   text(isnan(temp) ? String("--") : String(temp, 1) + unit, 74, 178, 4, TFT_WHITE, 88);
   text(isnan(d.humidity) ? String("--") : String(d.humidity, 0) + "%", 166, 178, 4, TFT_WHITE, 80);
   drawClock();
@@ -200,12 +202,21 @@ static void drawGasPage(bool full) {
 
 // ---- Public API ----
 
+void display_applySettings() {
+  tft.setRotation(g_settings.rotation);
+  ledcWrite(BACKLIGHT_CHANNEL, g_settings.brightness * 255 / 100);
+  lastLayout = UINT32_MAX;
+}
+
 void display_begin() {
-  tft.init();  // also switches the backlight (TFT_BL) on
-  tft.setRotation(DISPLAY_ROTATION);
+  tft.init();
+  // Take the backlight pin over from TFT_eSPI, which only switches it on or off.
+  ledcSetup(BACKLIGHT_CHANNEL, 5000, 8);
+  ledcAttachPin(TFT_BL, BACKLIGHT_CHANNEL);
+  display_applySettings();
   tft.fillScreen(TFT_BLACK);
   border(TFT_CYAN);
-  text("Pool + Air", CENTER, 100, 4, TFT_CYAN);
+  text("MQTT + Air", CENTER, 100, 4, TFT_CYAN);
   text("Connecting...", CENTER, 136, 2, TFT_LIGHTGREY);
 }
 
@@ -245,7 +256,7 @@ void display_update() {
   if (!started) {
     started = true;
     lastPageSwitch = now;
-  } else if (now - lastPageSwitch >= DISPLAY_PAGE_INTERVAL_MS || (page == 1 && secondSensorPageEmpty)) {
+  } else if (now - lastPageSwitch >= g_settings.pageSeconds * 1000UL || (page == 1 && secondSensorPageEmpty)) {
     page = (page + 1) % PAGE_COUNT;
     if (page == 1 && secondSensorPageEmpty) page = 2;
     lastPageSwitch = now;
