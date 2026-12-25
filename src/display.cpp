@@ -161,15 +161,15 @@ static void drawAirPage(bool full) {
 
   if (full) {
     text("Air Quality", CENTER, 44, 4, TFT_CYAN);
-    if (!d.ensOk) text("No ENS160", CENTER, 96, 4, TFT_LIGHTGREY);
+    if (d.aqi == 0) text(d.ensOk ? "No gas data" : "No ENS160", CENTER, 96, 4, TFT_LIGHTGREY);
     text("Temp", 74, 156, 2, TFT_LIGHTGREY);
     text("Humidity", 166, 156, 2, TFT_LIGHTGREY);
   }
   border(color);
 
-  if (d.ensOk) {
+  if (d.aqi != 0) {
     text(String(d.aqi), CENTER, 90, 7, color, 40);
-    text(d.aqi == 0 ? "No data" : ensWarmingUp() ? "Warming up" : aqiLabel(d.aqi), CENTER, 132, 4, color, 150);
+    text(ensWarmingUp() ? "Warming up" : aqiLabel(d.aqi), CENTER, 132, 4, color, 150);
   }
 
   float temp = g_settings.fahrenheit ? d.temperature * 9.0f / 5.0f + 32.0f : d.temperature;
@@ -187,13 +187,14 @@ static void drawGasPage(bool full) {
     text("eCO2  ppm", CENTER, 36, 2, TFT_CYAN);
     text("TVOC  ppb", CENTER, 130, 2, TFT_CYAN);
     tft.drawFastHLine(40, 112, 160, TFT_DARKGREY);
-    if (!d.ensOk) {
-      text("No ENS160", CENTER, 76, 4, TFT_LIGHTGREY);
-      text("No ENS160", CENTER, 168, 4, TFT_LIGHTGREY);
+    if (d.aqi == 0) {
+      const char* reason = d.ensOk ? "No data" : "No ENS160";
+      text(reason, CENTER, 76, 4, TFT_LIGHTGREY);
+      text(reason, CENTER, 168, 4, TFT_LIGHTGREY);
     }
   }
 
-  if (d.ensOk) {
+  if (d.aqi != 0) {
     text(String(d.eco2), CENTER, 76, 7, bandColor(d.eco2, 800, 1000, 1500), 170);
     text(String(d.tvoc), CENTER, 168, 7, bandColor(d.tvoc, 150, 500, 1500), 170);
   }
@@ -243,7 +244,7 @@ static uint32_t currentLayout() {
       if (!isnan(sensorlist_at(first + i).tempF)) state |= 1u << i;
     }
   } else {
-    state = g_sensorData.ensOk;
+    state = g_sensorData.ensOk | (g_sensorData.aqi != 0) << 1;
   }
   return (sensorlist_version() << 8) | (page << 5) | state;
 }

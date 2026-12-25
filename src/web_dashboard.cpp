@@ -253,6 +253,7 @@ function updateSeverityBar(prefix, value, bands) {
   if (!bar) return;
   let idx = bands.findIndex(b => value <= b.max);
   if (idx < 0) idx = bands.length - 1;
+  if (value === null) idx = -1;
   Array.from(bar.children).forEach((seg, i) => seg.classList.toggle('active', i === idx));
 }
 
@@ -271,12 +272,13 @@ async function refresh() {
   try {
     const r = await fetch('/data');
     const d = await r.json();
+    if (!d.aqi) d.eco2 = d.tvoc = d.aqi = null;  // the sensor has no gas data
     lastData = d;
     document.getElementById('temp').textContent = fmtTemp(d.temperature);
     document.getElementById('hum').textContent = d.humidity.toFixed(1);
-    document.getElementById('eco2').textContent = d.eco2;
-    document.getElementById('tvoc').textContent = d.tvoc;
-    document.getElementById('aqi').textContent = d.aqi;
+    document.getElementById('eco2').textContent = d.eco2 ?? '--';
+    document.getElementById('tvoc').textContent = d.tvoc ?? '--';
+    document.getElementById('aqi').textContent = d.aqi ?? '--';
     document.getElementById('aqiText').textContent = d.aqi_text;
     updateGauge(d.aqi);
     updateSeverityBar('eco2', d.eco2, eco2Bands);
@@ -518,9 +520,15 @@ static void handleHistory() {
     o["t"] = p.timestamp;
     if (isnan(p.temperature)) o["temp"] = nullptr; else o["temp"] = p.temperature;
     if (isnan(p.humidity)) o["hum"] = nullptr; else o["hum"] = p.humidity;
-    o["eco2"] = p.eco2;
-    o["tvoc"] = p.tvoc;
-    o["aqi"] = p.aqi;
+    if (p.aqi != 0) {
+      o["eco2"] = p.eco2;
+      o["tvoc"] = p.tvoc;
+      o["aqi"] = p.aqi;
+    } else {
+      o["eco2"] = nullptr;
+      o["tvoc"] = nullptr;
+      o["aqi"] = nullptr;
+    }
   }
 
   String out;
