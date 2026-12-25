@@ -24,7 +24,7 @@ Temperatures are blue below 70 °F, red from 70 to 79 °F, and green above 79 °
 
 ## Web pages
 
-Both are served by the same device, at its IP or `http://airsensor.local`:
+Both are served by the same device, at its IP or `http://pool-air.local`:
 
 | Address | Page |
 |---|---|
@@ -79,7 +79,14 @@ through MQTT discovery. Air history is kept in RAM and resets on reboot.
 
 ## Updating over WiFi
 
-Set `OTA_PASSWORD` in `include/secrets.h` to accept firmware updates over WiFi.
+1. Set `OTA_PASSWORD` in `include/secrets.h` and flash once over USB.
+2. From then on, run `pio run -e ota -t upload`, or in VS Code open the PlatformIO
+   sidebar and choose **ota > General > Upload**.
+
+The display shows "Updating..." and the device restarts when it's done. If
+`pool-air.local` isn't found, put the device's IP in `upload_port` under
+`[env:ota]` in `platformio.ini`. If the upload stalls after "Sending invitation",
+allow Python through the Windows firewall: the device connects back to the PC.
 
 ## License
 

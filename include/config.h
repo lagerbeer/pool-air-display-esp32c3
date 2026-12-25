@@ -35,7 +35,7 @@
 #define EVENT_LOG_SIZE 50
 
 // mDNS hostname - device reachable at http://<MDNS_HOSTNAME>.local
-#define MDNS_HOSTNAME "airsensor"
+#define MDNS_HOSTNAME "pool-air"
 
 // Epoch time below this is treated as "NTP hasn't synced yet" (2023-11-14).
 // Used to avoid recording history/log timestamps before the clock is real.
