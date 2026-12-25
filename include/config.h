@@ -35,7 +35,10 @@
 #define EVENT_LOG_SIZE 50
 
 // mDNS hostname - device reachable at http://<MDNS_HOSTNAME>.local
-#define MDNS_HOSTNAME "pool-air"  // default, see /settings
+// Default, see /settings. platformio.ini overrides it for additional boards.
+#ifndef MDNS_HOSTNAME
+#define MDNS_HOSTNAME "pool-air"
+#endif
 
 // Epoch time below this is treated as "NTP hasn't synced yet" (2023-11-14).
 // Used to avoid recording history/log timestamps before the clock is real.
