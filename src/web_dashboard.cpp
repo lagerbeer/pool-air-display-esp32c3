@@ -458,9 +458,9 @@ function drawChart() {
   ctx.restore();
 }
 
-document.querySelectorAll('.metric-btn').forEach(btn => {
+document.querySelectorAll('[data-metric]').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.metric-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('[data-metric]').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     currentMetric = btn.dataset.metric;
     drawChart();
