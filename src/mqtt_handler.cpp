@@ -8,7 +8,7 @@
 #include "secrets.h"
 #include "sensors.h"
 #include "event_log.h"
-#include "pool_data.h"
+#include "mqtt_sensors.h"
 
 static WiFiClient wifiClient;
 static PubSubClient mqttClient(wifiClient);
@@ -78,7 +78,7 @@ static void publishDiscovery() {
 }
 
 static void onMessage(char* topic, uint8_t* payload, unsigned int length) {
-  pool_handleMessage(topic, payload, length);
+  sensorlist_handleMessage(topic, payload, length);
 }
 
 static void mqttReconnect() {
@@ -96,7 +96,7 @@ static void mqttReconnect() {
   if (ok) {
     Serial.println("connected");
     mqttClient.publish(availabilityTopic, "online", true);
-    for (const PoolProbe& probe : g_poolProbes) mqttClient.subscribe(probe.topic);
+    for (int i = 0; i < sensorlist_count(); i++) mqttClient.subscribe(sensorlist_at(i).topic);
     discoveryPublished = false;
     wasMqttConnected = true;
     eventlog_add(LogLevel::LOG_INFO, "MQTT connected");
@@ -106,6 +106,16 @@ static void mqttReconnect() {
     snprintf(msg, sizeof(msg), "MQTT connect failed, rc=%d", mqttClient.state());
     eventlog_add(LogLevel::LOG_WARN, msg);
   }
+}
+
+bool mqtt_isConnected() { return mqttClient.connected(); }
+
+void mqtt_subscribe(const char* topic) {
+  if (mqttClient.connected()) mqttClient.subscribe(topic);
+}
+
+void mqtt_unsubscribe(const char* topic) {
+  if (mqttClient.connected()) mqttClient.unsubscribe(topic);
 }
 
 void mqtt_begin() {

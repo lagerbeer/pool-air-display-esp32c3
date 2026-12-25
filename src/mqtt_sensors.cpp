@@ -1,0 +1,105 @@
+#include "mqtt_sensors.h"
+
+#include <Preferences.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "config.h"
+#include "mqtt_handler.h"
+
+// Same namespace and keys as the original pool monitor firmware.
+static const char* PREFS_NAMESPACE = "pool-data";
+
+static MqttSensor sensors[MQTT_SENSOR_MAX];
+static int count = 0;
+static uint32_t version = 0;
+
+static void append(const char* label, const char* topic) {
+  MqttSensor& s = sensors[count++];
+  strlcpy(s.label, label, sizeof(s.label));
+  strlcpy(s.topic, topic, sizeof(s.topic));
+  s.tempF = NAN;
+}
+
+static void save() {
+  Preferences prefs;
+  prefs.begin(PREFS_NAMESPACE, false);
+  prefs.putInt("count", count);
+  for (int i = 0; i < count; i++) {
+    prefs.putString(("t" + String(i)).c_str(), sensors[i].topic);
+    prefs.putString(("l" + String(i)).c_str(), sensors[i].label);
+  }
+  prefs.end();
+}
+
+void sensorlist_begin() {
+  Preferences prefs;
+  prefs.begin(PREFS_NAMESPACE, false);
+  int saved = prefs.getInt("count", -1);
+  for (int i = 0; i < saved && i < MQTT_SENSOR_MAX; i++) {
+    append(prefs.getString(("l" + String(i)).c_str(), "").c_str(),
+           prefs.getString(("t" + String(i)).c_str(), "").c_str());
+  }
+  prefs.end();
+
+  if (saved < 0) {
+    append(DEFAULT_SENSOR_1_LABEL, DEFAULT_SENSOR_1_TOPIC);
+    append(DEFAULT_SENSOR_2_LABEL, DEFAULT_SENSOR_2_TOPIC);
+  }
+}
+
+int sensorlist_count() { return count; }
+const MqttSensor& sensorlist_at(int index) { return sensors[index]; }
+uint32_t sensorlist_version() { return version; }
+
+bool sensorlist_add(const String& label, const String& topic) {
+  if (count >= MQTT_SENSOR_MAX || !label.length() || !topic.length()) return false;
+  if (topic.length() >= sizeof(sensors[0].topic)) return false;  // a cut-off topic never matches
+  append(label.c_str(), topic.c_str());
+  version++;
+  save();
+  mqtt_subscribe(sensors[count - 1].topic);
+  return true;
+}
+
+bool sensorlist_remove(int index) {
+  if (index < 0 || index >= count) return false;
+  char topic[sizeof(sensors[0].topic)];
+  strlcpy(topic, sensors[index].topic, sizeof(topic));
+
+  for (int i = index; i < count - 1; i++) sensors[i] = sensors[i + 1];
+  count--;
+  version++;
+  save();
+
+  for (int i = 0; i < count; i++) {
+    if (strcmp(sensors[i].topic, topic) == 0) return true;  // still in use
+  }
+  mqtt_unsubscribe(topic);
+  return true;
+}
+
+void sensorlist_clear() {
+  while (count > 0) sensorlist_remove(count - 1);
+}
+
+void sensorlist_handleMessage(const char* topic, const uint8_t* payload, unsigned int length) {
+  char text[24];
+  size_t n = length < sizeof(text) - 1 ? length : sizeof(text) - 1;
+  memcpy(text, payload, n);
+  text[n] = '\0';
+
+  // Home Assistant publishes "unavailable" / "unknown" when a sensor drops out.
+  char* end = nullptr;
+  float value = strtof(text, &end);
+  if (end == text || !isfinite(value)) return;
+
+  // Same rule as the original pool monitor: 0-45 is taken to be Celsius,
+  // anything else is taken to be Fahrenheit already.
+  if (value > 0 && value < 45) value = value * 1.8f + 32.0f;
+
+  for (int i = 0; i < count; i++) {
+    if (strcmp(topic, sensors[i].topic) == 0) sensors[i].tempF = value;
+  }
+}

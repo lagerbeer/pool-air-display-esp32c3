@@ -10,3 +10,6 @@
 #define MQTT_PORT     1883
 #define MQTT_USERNAME ""  // leave empty if your broker allows anonymous access
 #define MQTT_PASSWORD ""  // leave empty if your broker allows anonymous access
+
+// Optional: enables firmware updates over WiFi.
+// #define OTA_PASSWORD "choose-a-password"

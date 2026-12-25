@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <ESPmDNS.h>
+#include <ArduinoOTA.h>
 #include <time.h>
 
 #include "config.h"
@@ -11,11 +12,13 @@
 #include "web_dashboard.h"
 #include "mqtt_handler.h"
 #include "display.h"
+#include "mqtt_sensors.h"
 
 static unsigned long lastSensorRead = 0;
 static unsigned long lastWifiAttempt = 0;
 static bool wasWifiConnected = false;
 static bool mdnsStarted = false;
+static bool otaStarted = false;
 
 static void startMdnsIfNeeded() {
   if (mdnsStarted) return;
@@ -24,6 +27,21 @@ static void startMdnsIfNeeded() {
     mdnsStarted = true;
     eventlog_add(LogLevel::LOG_INFO, "mDNS started: " MDNS_HOSTNAME ".local");
   }
+}
+
+// WiFi firmware updates, only if a password is set in secrets.h.
+static void otaMaintain() {
+#ifdef OTA_PASSWORD
+  if (!otaStarted) {
+    if (WiFi.status() != WL_CONNECTED) return;
+    ArduinoOTA.setHostname(MDNS_HOSTNAME);
+    ArduinoOTA.setPassword(OTA_PASSWORD);
+    ArduinoOTA.onStart([]() { display_message("Updating..."); });
+    ArduinoOTA.begin();
+    otaStarted = true;
+  }
+  ArduinoOTA.handle();
+#endif
 }
 
 static void wifiMaintain() {
@@ -54,6 +72,7 @@ void setup() {
   eventlog_begin();
   eventlog_add(LogLevel::LOG_INFO, "Booted");
 
+  sensorlist_begin();
   display_begin();
   sensors_begin();
 
@@ -91,6 +110,7 @@ void setup() {
 
 void loop() {
   wifiMaintain();
+  otaMaintain();
   web_handleClient();
   mqtt_loop();
 

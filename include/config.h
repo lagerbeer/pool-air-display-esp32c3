@@ -45,10 +45,12 @@
 #define MQTT_TOPIC_PREFIX   "air_sensors"
 #define HA_DISCOVERY_PREFIX "homeassistant"
 
-// Pool probe topics (subscribed, plain number payloads).
-#define POOL_TEMP_1_TOPIC "pool_temps/feeds/sensor/pool_temp_1/state"
-#define POOL_TEMP_2_TOPIC "pool_temps/feeds/sensor/pool_temp_2/state"
-#define POOL_TOPIC_IS_CELSIUS true  // converted to F for display; false if already F
+// MQTT temperature sensors shown on first boot. After that the list is managed on
+// the /mqtt web page and saved in flash, and these are ignored.
+#define DEFAULT_SENSOR_1_LABEL "Pool 1"
+#define DEFAULT_SENSOR_1_TOPIC "pool_temps/feeds/sensor/pool_temp_1/state"
+#define DEFAULT_SENSOR_2_LABEL "Pool 2"
+#define DEFAULT_SENSOR_2_TOPIC "pool_temps/feeds/sensor/pool_temp_2/state"
 
 // Pool temperature colors: blue below the first value, red up to and including
 // the second, green above it.

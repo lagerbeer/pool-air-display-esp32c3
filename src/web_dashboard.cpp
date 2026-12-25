@@ -8,6 +8,7 @@
 #include "sensors.h"
 #include "history.h"
 #include "event_log.h"
+#include "mqtt_page.h"
 
 static WebServer server(WEB_SERVER_PORT);
 
@@ -87,7 +88,7 @@ static const char PAGE_HTML[] PROGMEM = R"HTML(<!DOCTYPE html>
 </head>
 <body>
   <h1>Air Quality Sensor</h1>
-  <div class="sub">ENS160 + AHT21 &middot; ESP32-C3</div>
+  <div class="sub">ENS160 + AHT21 &middot; ESP32-C3 &middot; <a href="/mqtt" style="color:#38bdf8">Pool monitor</a></div>
 
   <div class="device-panel">
     <div class="device-header">
@@ -564,6 +565,7 @@ void web_begin() {
   server.on("/data", handleData);
   server.on("/history", handleHistory);
   server.on("/log", handleLog);
+  mqttpage_register(server);
   server.onNotFound(handleNotFound);
   server.begin();
   Serial.printf("[web] server started on port %d\n", WEB_SERVER_PORT);

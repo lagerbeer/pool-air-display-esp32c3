@@ -4,22 +4,39 @@ One ESP32-C3 that shows pool temperatures from MQTT and local air quality on a
 240x240 round GC9A01 display. It also serves the air quality web dashboard and
 publishes the air readings to Home Assistant.
 
-It merges two projects: a GC9A01 MQTT pool temperature display and
+It merges two projects: a GC9A01 MQTT temperature display with a web page and
 [air-sensors-ens160-aht21](https://github.com/lagerbeer/air-sensors-ens160-aht21).
 
-## Screens
+## Display screens
 
 The display rotates through four screens, 10 seconds each:
 
 | # | Screen | Shows |
 |---|--------|-------|
-| 1 | Pool Probe 1 | Temperature (color coded), WiFi signal, clock |
-| 2 | Pool Probe 2 | Same, for the second probe |
-| 3 | Air Quality | AQI (1-5) with rating, temperature, humidity, clock |
-| 4 | Gases | eCO2 (ppm) and TVOC (ppb), color coded, clock |
+| 1 | MQTT sensors | First half of your sensor list |
+| 2 | MQTT sensors | Second half |
+| 3 | Air Quality | AQI (1-5) with rating, temperature, humidity |
+| 4 | Gases | eCO2 (ppm) and TVOC (ppb), color coded |
 
-Pool screens show "Linking..." until the first reading arrives. Pool colors are
-blue below 70 °F, red from 70 to 79 °F, and green above 79 °F.
+With two sensors, each MQTT screen shows one in large digits. With up to five,
+each screen shows two or three. With only one sensor, screen 2 is skipped.
+Temperatures are blue below 70 °F, red from 70 to 79 °F, and green above 79 °F.
+
+## Web pages
+
+Both are served by the same device, at its IP or `http://airsensor.local`:
+
+| Address | Page |
+|---|---|
+| `/` | Air quality: live readings, 24-hour charts, event log |
+| `/mqtt` | Pool monitor: current MQTT temperatures, add and delete sensors |
+
+Sensors added on `/mqtt` (up to five) are saved in flash and survive a reboot.
+The yellow LIVE badge marks the ones on the display right now. Values between 0
+and 45 are assumed to be Celsius and converted; anything else is treated as
+Fahrenheit. Neither page has a password, so keep the device on a trusted network.
+
+![Air quality web dashboard](docs/dashboard.png)
 
 ## Wiring
 
@@ -44,10 +61,8 @@ I2C, so don't join them to the sensor's SDA/SCL.
 1. Install [PlatformIO](https://platformio.org/).
 2. Copy `include/secrets_example.h` to `include/secrets.h` and fill in your WiFi
    and MQTT details. `secrets.h` is gitignored.
-3. Check the pool settings in [include/config.h](include/config.h):
-   - `POOL_TEMP_1_TOPIC` and `POOL_TEMP_2_TOPIC`: topics carrying a plain number
-   - `POOL_TOPIC_IS_CELSIUS`: `true` converts readings to °F, `false` leaves them
-   - `TIMEZONE`: for the on-screen clock, US Eastern by default
+3. Optionally change the first-boot sensors and `TIMEZONE` (US Eastern by default)
+   in [include/config.h](include/config.h).
 4. Build and flash with `pio run -t upload`, then `pio device monitor` for the log.
 
 If the serial monitor stays blank on a board whose USB port connects straight to
@@ -56,16 +71,14 @@ the C3, uncomment the two `ARDUINO_USB_*` flags in `platformio.ini`.
 Keep the platform pinned to `espressif32@6.5.0`. Newer versions use an Arduino
 core that makes TFT_eSPI 2.5.43 crash on the ESP32-C3.
 
-## Web dashboard and Home Assistant
-
-Open `http://airsensor.local/` or the device's IP for live air readings, 24-hour
-charts, and an event log. History is kept in RAM and resets on reboot. The
-dashboard covers the air sensor only, not the pool probes.
-
-![Air quality web dashboard](docs/dashboard.png)
+## Home Assistant
 
 Temperature, humidity, dew point, eCO2, TVOC and AQI appear in Home Assistant
-through MQTT discovery.
+through MQTT discovery. Air history is kept in RAM and resets on reboot.
+
+## Updating over WiFi
+
+Set `OTA_PASSWORD` in `include/secrets.h` to accept firmware updates over WiFi.
 
 ## License
 

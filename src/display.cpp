@@ -7,18 +7,19 @@
 #include <time.h>
 
 #include "config.h"
-#include "pool_data.h"
+#include "mqtt_sensors.h"
 #include "sensors.h"
 
 static TFT_eSPI tft;
 
 static const int CENTER = 120;
+static const uint8_t SENSOR_PAGES = 2;  // followed by the two air screens
 static const uint8_t PAGE_COUNT = 4;
 
 static uint8_t page = 0;
 static unsigned long lastPageSwitch = 0;
 static unsigned long lastRefresh = 0;
-static int lastLayout = -1;  // page + state last drawn; a change forces a full redraw
+static uint32_t lastLayout = UINT32_MAX;  // what was last drawn; a change forces a full redraw
 
 // Text is drawn over a black background padded to padWidth, so values refresh
 // in place without clearing (and flickering) the whole screen.
@@ -44,7 +45,7 @@ static void drawClock() {
   text(buf, CENTER, 214, 2, TFT_LIGHTGREY, 48);
 }
 
-// ---- Pool screens ----
+// ---- MQTT sensor screens ----
 
 static uint16_t poolColor(float tempF) {
   if (tempF < POOL_BLUE_BELOW_F) return TFT_BLUE;
@@ -52,29 +53,66 @@ static uint16_t poolColor(float tempF) {
   return TFT_GREEN;
 }
 
-static void drawPoolPage(uint8_t index, bool full) {
-  float tempF = g_poolProbes[index].tempF;
+// Splits the sensors over the two screens: the first gets the extra one.
+static void sensorRange(uint8_t screen, int& first, int& n) {
+  int total = sensorlist_count();
+  int half = (total + 1) / 2;
+  first = screen == 0 ? 0 : half;
+  n = screen == 0 ? half : total - half;
+}
 
-  if (full) {
-    border(TFT_GREEN);
-    text("Pool", CENTER, 52, 4, TFT_GREEN);
-    text("Probe " + String(index + 1), CENTER, 180, 4, TFT_GREEN);
-    if (isnan(tempF)) text("Linking...", CENTER, 112, 4, TFT_LIGHTGREY);
+static void drawTemp(float tempF, int y, int font, int padWidth) {
+  if (isnan(tempF)) {
+    text("--", CENTER, y, 4, TFT_LIGHTGREY);
+    return;
   }
+  const int x = CENTER - 6;
+  uint16_t color = poolColor(tempF);
+  String value(tempF, 1);
+  text(value, x, y, font, color, padWidth);
+  // These fonts have no degree sign. This stays inside the padded area above, so
+  // the next text() call erases it if the number's width changes.
+  int radius = font == 7 ? 5 : 3;
+  int degreeX = x + tft.textWidth(value, font) / 2 + radius + 2;
+  int degreeY = y - (font == 7 ? 18 : 7);
+  tft.drawCircle(degreeX, degreeY, radius, color);
+  tft.drawCircle(degreeX, degreeY, radius - 1, color);
+}
 
-  bool online = WiFi.status() == WL_CONNECTED;
-  text(online ? String(WiFi.RSSI()) + " dBm" : String("No WiFi"), CENTER, 24, 2, TFT_LIGHTGREY, 64);
+static void drawSensorPage(uint8_t screen, bool full) {
+  int first, n;
+  sensorRange(screen, first, n);
 
-  if (!isnan(tempF)) {
-    uint16_t color = poolColor(tempF);
-    const int x = CENTER - 6;
-    String value(tempF, 1);
-    text(value, x, 112, 7, color, 170);
-    // Font 7 has no degree sign. This stays inside the padded area above, so the
-    // next text() call erases it if the number's width changes.
-    int degreeX = x + tft.textWidth(value, 7) / 2 + 7;
-    tft.drawCircle(degreeX, 94, 5, color);
-    tft.drawCircle(degreeX, 94, 4, color);
+  if (full) border(TFT_GREEN);
+
+  if (n == 0) {
+    if (full) {
+      text("Add sensors at", CENTER, 96, 4, TFT_WHITE);
+      text(WiFi.localIP().toString() + "/mqtt", CENTER, 130, 2, TFT_WHITE);
+    }
+  } else if (n == 1) {
+    const MqttSensor& s = sensorlist_at(first);
+    if (full) {
+      text("Temps", CENTER, 52, 4, TFT_GREEN);
+      int font = tft.textWidth(s.label, 4) <= 150 ? 4 : 2;
+      text(s.label, CENTER, 180, font, TFT_GREEN);
+    }
+    bool online = WiFi.status() == WL_CONNECTED;
+    text(online ? String(WiFi.RSSI()) + " dBm" : String("No WiFi"), CENTER, 24, 2, TFT_LIGHTGREY, 64);
+    drawTemp(s.tempF, 112, 7, 170);
+  } else if (n == 2) {
+    for (int i = 0; i < 2; i++) {
+      const MqttSensor& s = sensorlist_at(first + i);
+      if (full) text(s.label, CENTER, i == 0 ? 42 : 130, 2, TFT_GREEN);
+      drawTemp(s.tempF, i == 0 ? 78 : 166, 7, 170);
+    }
+    if (full) tft.drawFastHLine(40, 114, 160, TFT_DARKGREY);
+  } else {
+    for (int i = 0; i < n; i++) {
+      const MqttSensor& s = sensorlist_at(first + i);
+      if (full) text(s.label, CENTER, 40 + i * 54, 2, TFT_GREEN);
+      drawTemp(s.tempF, 63 + i * 54, 4, 110);
+    }
   }
   drawClock();
 }
@@ -171,27 +209,59 @@ void display_begin() {
   text("Connecting...", CENTER, 136, 2, TFT_LIGHTGREY);
 }
 
+void display_message(const char* message) {
+  tft.fillScreen(TFT_BLACK);
+  text(message, CENTER, CENTER, 4, TFT_CYAN);
+  lastLayout = UINT32_MAX;
+}
+
+bool display_isShowingSensor(int index) {
+  if (page >= SENSOR_PAGES) return false;
+  int first, n;
+  sensorRange(page, first, n);
+  return index >= first && index < first + n;
+}
+
+// Everything that decides which labels are on screen, packed into one number.
+static uint32_t currentLayout() {
+  uint32_t state = 0;
+  if (page < SENSOR_PAGES) {
+    int first, n;
+    sensorRange(page, first, n);
+    for (int i = 0; i < n; i++) {
+      if (!isnan(sensorlist_at(first + i).tempF)) state |= 1u << i;
+    }
+  } else {
+    state = g_sensorData.ensOk;
+  }
+  return (sensorlist_version() << 8) | (page << 5) | state;
+}
+
 void display_update() {
   unsigned long now = millis();
-  if (lastLayout < 0) {
+  static bool started = false;
+  bool secondSensorPageEmpty = sensorlist_count() < 2;
+
+  if (!started) {
+    started = true;
     lastPageSwitch = now;
-  } else if (now - lastPageSwitch >= DISPLAY_PAGE_INTERVAL_MS) {
+  } else if (now - lastPageSwitch >= DISPLAY_PAGE_INTERVAL_MS || (page == 1 && secondSensorPageEmpty)) {
     page = (page + 1) % PAGE_COUNT;
+    if (page == 1 && secondSensorPageEmpty) page = 2;
     lastPageSwitch = now;
   } else if (now - lastRefresh < DISPLAY_REFRESH_INTERVAL_MS) {
     return;
   }
   lastRefresh = now;
 
-  bool hasData = page < POOL_PROBE_COUNT ? !isnan(g_poolProbes[page].tempF) : g_sensorData.ensOk;
-  int layout = page * 2 + (hasData ? 1 : 0);
+  uint32_t layout = currentLayout();
   bool full = layout != lastLayout;
   lastLayout = layout;
   if (full) tft.fillScreen(TFT_BLACK);
 
   switch (page) {
     case 0:
-    case 1: drawPoolPage(page, full); break;
+    case 1: drawSensorPage(page, full); break;
     case 2: drawAirPage(full); break;
     default: drawGasPage(full); break;
   }
