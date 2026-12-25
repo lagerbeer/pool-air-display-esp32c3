@@ -49,8 +49,10 @@
 // the /mqtt web page and saved in flash, and these are ignored.
 #define DEFAULT_SENSOR_1_LABEL "Pool 1"
 #define DEFAULT_SENSOR_1_TOPIC "pool_temps/feeds/sensor/pool_temp_1/state"
+#define DEFAULT_SENSOR_1_CELSIUS true  // unit the sensor publishes in
 #define DEFAULT_SENSOR_2_LABEL "Pool 2"
 #define DEFAULT_SENSOR_2_TOPIC "pool_temps/feeds/sensor/pool_temp_2/state"
+#define DEFAULT_SENSOR_2_CELSIUS true
 
 // Pool temperature colors: blue below the first value, red up to and including
 // the second, green above it.

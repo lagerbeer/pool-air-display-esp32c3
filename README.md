@@ -32,9 +32,9 @@ Both are served by the same device, at its IP or `http://airsensor.local`:
 | `/mqtt` | Pool monitor: current MQTT temperatures, add and delete sensors |
 
 Sensors added on `/mqtt` (up to five) are saved in flash and survive a reboot.
-The yellow LIVE badge marks the ones on the display right now. Values between 0
-and 45 are assumed to be Celsius and converted; anything else is treated as
-Fahrenheit. Neither page has a password, so keep the device on a trusted network.
+The yellow LIVE badge marks the ones on the display right now. Choose
+whether each sensor sends °C or °F when you add it, or tap its "sends" button to
+switch later. Temperatures are always shown in °F. Neither page has a password, so keep the device on a trusted network.
 
 ![Air quality web dashboard](docs/dashboard.png)
 

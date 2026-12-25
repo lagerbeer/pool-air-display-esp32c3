@@ -8,7 +8,9 @@
 struct MqttSensor {
   char topic[80];
   char label[20];
-  float tempF;  // NAN until the first valid reading arrives
+  bool celsius;  // unit the sensor publishes in
+  float raw;     // last reading as published, NAN until one arrives
+  float tempF;   // the same reading in Fahrenheit, as shown everywhere
 };
 
 // Loads the saved list, or the defaults in config.h if none was ever saved.
@@ -20,7 +22,8 @@ const MqttSensor& sensorlist_at(int index);
 // Changes whenever a sensor is added or removed, so the display can redraw.
 uint32_t sensorlist_version();
 
-bool sensorlist_add(const String& label, const String& topic);
+bool sensorlist_add(const String& label, const String& topic, bool celsius);
+bool sensorlist_setCelsius(int index, bool celsius);
 bool sensorlist_remove(int index);
 void sensorlist_clear();
 

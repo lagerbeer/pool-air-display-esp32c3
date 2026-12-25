@@ -15,11 +15,17 @@ static MqttSensor sensors[MQTT_SENSOR_MAX];
 static int count = 0;
 static uint32_t version = 0;
 
-static void append(const char* label, const char* topic) {
+static void setReading(MqttSensor& s, float raw) {
+  s.raw = raw;
+  s.tempF = s.celsius ? raw * 1.8f + 32.0f : raw;  // NAN stays NAN
+}
+
+static void append(const char* label, const char* topic, bool celsius) {
   MqttSensor& s = sensors[count++];
   strlcpy(s.label, label, sizeof(s.label));
   strlcpy(s.topic, topic, sizeof(s.topic));
-  s.tempF = NAN;
+  s.celsius = celsius;
+  setReading(s, NAN);
 }
 
 static void save() {
@@ -29,6 +35,7 @@ static void save() {
   for (int i = 0; i < count; i++) {
     prefs.putString(("t" + String(i)).c_str(), sensors[i].topic);
     prefs.putString(("l" + String(i)).c_str(), sensors[i].label);
+    prefs.putBool(("c" + String(i)).c_str(), sensors[i].celsius);
   }
   prefs.end();
 }
@@ -39,13 +46,14 @@ void sensorlist_begin() {
   int saved = prefs.getInt("count", -1);
   for (int i = 0; i < saved && i < MQTT_SENSOR_MAX; i++) {
     append(prefs.getString(("l" + String(i)).c_str(), "").c_str(),
-           prefs.getString(("t" + String(i)).c_str(), "").c_str());
+           prefs.getString(("t" + String(i)).c_str(), "").c_str(),
+           prefs.getBool(("c" + String(i)).c_str(), true));
   }
   prefs.end();
 
   if (saved < 0) {
-    append(DEFAULT_SENSOR_1_LABEL, DEFAULT_SENSOR_1_TOPIC);
-    append(DEFAULT_SENSOR_2_LABEL, DEFAULT_SENSOR_2_TOPIC);
+    append(DEFAULT_SENSOR_1_LABEL, DEFAULT_SENSOR_1_TOPIC, DEFAULT_SENSOR_1_CELSIUS);
+    append(DEFAULT_SENSOR_2_LABEL, DEFAULT_SENSOR_2_TOPIC, DEFAULT_SENSOR_2_CELSIUS);
   }
 }
 
@@ -53,10 +61,18 @@ int sensorlist_count() { return count; }
 const MqttSensor& sensorlist_at(int index) { return sensors[index]; }
 uint32_t sensorlist_version() { return version; }
 
-bool sensorlist_add(const String& label, const String& topic) {
+bool sensorlist_setCelsius(int index, bool celsius) {
+  if (index < 0 || index >= count) return false;
+  sensors[index].celsius = celsius;
+  setReading(sensors[index], sensors[index].raw);
+  save();
+  return true;
+}
+
+bool sensorlist_add(const String& label, const String& topic, bool celsius) {
   if (count >= MQTT_SENSOR_MAX || !label.length() || !topic.length()) return false;
   if (topic.length() >= sizeof(sensors[0].topic)) return false;  // a cut-off topic never matches
-  append(label.c_str(), topic.c_str());
+  append(label.c_str(), topic.c_str(), celsius);
   version++;
   save();
   mqtt_subscribe(sensors[count - 1].topic);
@@ -95,11 +111,7 @@ void sensorlist_handleMessage(const char* topic, const uint8_t* payload, unsigne
   float value = strtof(text, &end);
   if (end == text || !isfinite(value)) return;
 
-  // Same rule as the original pool monitor: 0-45 is taken to be Celsius,
-  // anything else is taken to be Fahrenheit already.
-  if (value > 0 && value < 45) value = value * 1.8f + 32.0f;
-
   for (int i = 0; i < count; i++) {
-    if (strcmp(topic, sensors[i].topic) == 0) sensors[i].tempF = value;
+    if (strcmp(topic, sensors[i].topic) == 0) setReading(sensors[i], value);
   }
 }

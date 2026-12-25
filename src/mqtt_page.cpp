@@ -43,13 +43,18 @@ static void appendSensor(String& h, int i) {
   h += "<div class='label'>" + label + "</div>";
   h += "<div class='temp' style='color:";
   h += valid ? cssColor(s.tempF) : "#666";
-  h += "'>" + (valid ? String(s.tempF, 1) + "&deg;" : String("--")) + "</div>";
+  h += "'>" + (valid ? String(s.tempF, 1) + "&deg;F" : String("--")) + "</div>";
   h += "<div class='status'>";
   h += valid ? "connected" : "waiting...";
-  h += "</div><form action='/delete' method='POST' style='margin:0'>";
+  h += "</div><div style='display:flex;gap:6px'><form action='/unit' method='POST' style='margin:0'>";
+  h += "<input type='hidden' name='id' value='" + String(i) + "'>";
+  h += "<input type='hidden' name='u' value='" + String(s.celsius ? "F" : "C") + "'>";
+  h += "<button class='del' style='background:#333' title='Unit this sensor sends. Tap to change.'>";
+  h += s.celsius ? "sends &deg;C" : "sends &deg;F";
+  h += "</button></form><form action='/delete' method='POST' style='margin:0'>";
   h += "<input type='hidden' name='id' value='" + String(i) + "'>";
   h += "<button class='del' data-label='" + label + "' ";
-  h += "onclick='return confirm(\"Delete \"+this.dataset.label+\"?\")'>X</button></form></div>";
+  h += "onclick='return confirm(\"Delete \"+this.dataset.label+\"?\")'>X</button></form></div></div>";
 }
 
 static void handlePage() {
@@ -72,6 +77,8 @@ static void handlePage() {
     h += "<form action='/add' method='POST'>"
          "<input type='text' name='l' placeholder='Sensor Name' maxlength='19' required>"
          "<input type='text' name='t' placeholder='MQTT Topic' maxlength='79' required>"
+         "<select name='u' style='display:block;width:100%;margin:5px 0;padding:8px'>"
+         "<option value='C'>Sensor sends &deg;C</option><option value='F'>Sensor sends &deg;F</option></select>"
          "<button>ADD SENSOR</button></form>";
   } else {
     h += "<p style='text-align:center'>All " + String(MQTT_SENSOR_MAX) + " slots are used. Delete one to add another.</p>";
@@ -99,7 +106,11 @@ void mqttpage_register(WebServer& server) {
     String label = web->arg("l"), topic = web->arg("t");
     label.trim();
     topic.trim();
-    sensorlist_add(label, topic);
+    sensorlist_add(label, topic, web->arg("u") != "F");
+    backToPage();
+  });
+  server.on("/unit", HTTP_POST, []() {
+    if (web->hasArg("id")) sensorlist_setCelsius(web->arg("id").toInt(), web->arg("u") != "F");
     backToPage();
   });
   server.on("/delete", HTTP_POST, []() {
