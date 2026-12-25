@@ -65,8 +65,9 @@ I2C, so don't join them to the sensor's SDA/SCL.
    in [include/config.h](include/config.h).
 4. Build and flash with `pio run -t upload`, then `pio device monitor` for the log.
 
-If the serial monitor stays blank on a board whose USB port connects straight to
-the C3, uncomment the two `ARDUINO_USB_*` flags in `platformio.ini`.
+The build assumes a board whose USB port connects straight to the C3. If yours has
+a separate USB-UART chip and the serial monitor stays blank, remove the two
+`ARDUINO_USB_*` flags in `platformio.ini`.
 
 Keep the platform pinned to `espressif32@6.5.0`. Newer versions use an Arduino
 core that makes TFT_eSPI 2.5.43 crash on the ESP32-C3.

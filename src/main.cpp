@@ -66,6 +66,9 @@ static void wifiMaintain() {
 
 void setup() {
   Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxTimeoutMs(0);  // never stall the loop when no computer is listening
+#endif
   delay(200);
   Serial.println("\n[boot] Pool + Air display");
 
